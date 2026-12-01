@@ -16,6 +16,7 @@ import plotly.graph_objects as go
 import folium
 from streamlit_folium import st_folium
 from streamlit_js_eval import get_geolocation
+from global_land_mask import globe
 from datetime import datetime, timedelta, timezone, time as dtime
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -60,6 +61,7 @@ MAX_DAYS_AHEAD = 3                 # 날짜는 오늘 ~ 3일 후까지만 (기�
 NEAR_KM = 50                      # 이 거리 안에 갯벌이 있어야 '내 근처'로 자동 선택
 CUSTOM_LABEL = '📌 지도에서 고른 지점'
 LAT_RANGE, LON_RANGE = (33.0, 36.5), (124.0, 130.0)   # 모델이 다룰 수 있는 범위
+COAST_KM = 3                      # 이 반경 안에 바다가 있어야 갯벌·바닷가로 인정 (내륙 클릭 차단)
 
 COLOR_HEX = {'green': '#28a745', 'orange': '#fd7e14', 'red': '#dc3545'}
 STATUS_WORD = {'green': '안전', 'orange': '주의', 'red': '위험'}
@@ -72,6 +74,17 @@ def now_kst() -> datetime:
 
 def _dist(lat1, lon1, lat2, lon2) -> float:
     return pred_module._haversine_km(lat1, lon1, lat2, lon2)
+
+
+def is_near_sea(lat, lon, km: float = COAST_KM) -> bool:
+    """클릭 지점 주변 km 반경(7×7 격자)에 바다 칸이 하나라도 있으면 True.
+
+    지도 데이터(1km 해상도)에서 갯벌은 육지로 잡힐 수 있어서
+    그 점 하나만 보지 않고 주변에 바다가 있는지로 판정한다.
+    """
+    d = np.linspace(-km, km, 7)
+    la, lo = np.meshgrid(lat + d / 111.0, lon + d / (111.0 * np.cos(np.radians(lat))))
+    return bool(globe.is_ocean(la, lo).any())
 
 
 def nearest_site(lat, lon) -> tuple[str, float]:
@@ -258,12 +271,14 @@ if map_state:
             if name != ss.sel['name']:
                 select_site(name)
                 changed = True
-        elif LAT_RANGE[0] <= cl <= LAT_RANGE[1] and LON_RANGE[0] <= cn <= LON_RANGE[1]:
+        elif not (LAT_RANGE[0] <= cl <= LAT_RANGE[1] and LON_RANGE[0] <= cn <= LON_RANGE[1]):
+            st.toast('이 서비스는 전남 연안 근처만 예측할 수 있어요.', icon='⚠️')
+        elif not is_near_sea(cl, cn):
+            st.toast(f'육지예요. 바다에서 {COAST_KM}km 안쪽의 바닷가나 갯벌을 눌러 주세요.', icon='⚠️')
+        else:
             ss.sel = {'name': CUSTOM_LABEL, 'lat': round(cl, 4), 'lon': round(cn, 4)}
             ss.manual = True
             changed = True
-        else:
-            st.toast('이 서비스는 전남 연안 근처만 예측할 수 있어요.', icon='⚠️')
     if changed:
         st.rerun()
 

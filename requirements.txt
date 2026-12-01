@@ -9,3 +9,4 @@ pyarrow
 folium
 streamlit-folium
 streamlit-js-eval
+global-land-mask
