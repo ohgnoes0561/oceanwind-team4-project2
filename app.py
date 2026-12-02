@@ -392,13 +392,19 @@ st.plotly_chart(fig, use_container_width=True,
 st.caption('색 구간 = 그 시각에 들어갔을 때 3시간 동안 물이 얼마나 차오르는지 '
            '(🟢 50cm 미만 · 🟡 50~100cm · 🔴 100cm 이상)')
 
+# 폭풍해일 고정 안내 (항상 표시)
+st.info('ℹ️ **폭풍해일 주의**: 기압·바람 등 기상 조건에 따라 특정 시간대에 조위가 갑자기 높아질 수 있습니다. AI 추정 참고용으로만 활용하세요.')
+
 # 날씨 영향이 큰 시간대 경고
 big_surge = [h for h in range(24) if abs(surge_25h[h]) > 20]
 if big_surge:
     peak = max(big_surge, key=lambda h: abs(surge_25h[h]))
+    peak_val = abs(surge_25h[peak])
+    start = max(0, peak - 1)
+    end   = min(23, peak + 2)
     st.warning(
-        f'⚠️ **날씨 영향 주의**: {big_surge[0]:02d}시~{big_surge[-1] + 1:02d}시 사이 날씨 때문에 바닷물 높이가 '
-        f'최대 약 {abs(surge_25h[peak]):.0f}cm {"더 높아질" if surge_25h[peak] > 0 else "낮아질"} 것으로 예측돼요 (AI 추정, 참고용)'
+        f'⚠️ **날씨 영향 주의**: {start:02d}시~{end:02d}시경 날씨 때문에 바닷물 높이가 '
+        f'최대 약 {peak_val:.0f}cm {"더 높아질" if surge_25h[peak] > 0 else "낮아질"} 것으로 예측돼요 (AI 추정, 참고용)'
     )
 
 # ── 서비스 설명 / 메타 정보 ──────────────────────────────────────────────────
